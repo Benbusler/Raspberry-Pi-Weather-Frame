@@ -1,0 +1,16 @@
+[Unit]
+Description=Weather frame e-ink display
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=pi
+WorkingDirectory=/home/pi/weather-frame
+ExecStart=/home/pi/.virtualenvs/pimoroni/bin/python -u runner.py
+# Same as Ctrl+C, so the GPIO pins are cleaned up on stop
+KillSignal=SIGINT
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target
