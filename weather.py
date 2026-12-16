@@ -29,16 +29,24 @@ def describe(code, is_day):
 
 
 def get_weather(latitude, longitude):
-    """Returns an icon name, or None if the weather isn't known."""
+    """Returns (icon name, (temperature, today's high, today's low)) in Fahrenheit,
+    or None if the weather isn't known."""
     global last
     try:
         response = requests.get("https://api.open-meteo.com/v1/forecast", timeout=15, params={
-            "latitude": latitude, "longitude": longitude, "current": "weather_code,is_day"})
+            "latitude": latitude, "longitude": longitude, "current": "weather_code,is_day,temperature_2m",
+            "daily": "temperature_2m_max,temperature_2m_min", "forecast_days": 1,
+            "temperature_unit": "fahrenheit",
+            "timezone": "auto"})  # So that "today" is the local day
         response.raise_for_status()
-        current = response.json()["current"]
-        last = (describe(current["weather_code"], current["is_day"]), time.monotonic())
-        print(f"Weather nearby: {last[0]}")
-    except (requests.exceptions.RequestException, ValueError, KeyError, TypeError) as e:
+        data = response.json()
+        current, today = data["current"], data["daily"]
+        temperatures = (round(current["temperature_2m"]),
+                        round(today["temperature_2m_max"][0]), round(today["temperature_2m_min"][0]))
+        conditions = (describe(current["weather_code"], current["is_day"]), temperatures)
+        last = (conditions, time.monotonic())
+        print(f"Weather nearby: {conditions}")
+    except (requests.exceptions.RequestException, ValueError, KeyError, TypeError, IndexError) as e:
         print(f"Could not get the weather: {e}")
     if last is None or time.monotonic() - last[1] > keep_for:
         return None

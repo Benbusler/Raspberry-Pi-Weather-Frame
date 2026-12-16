@@ -42,20 +42,26 @@ def button_callback(channel):
         print(f"3rd Button: show weather {toggle_setting('showWeather')}")
         update_now.set()
     elif channel == 24:
-        print("4th Button")
+        print(f"4th Button: show temperature {toggle_setting('showTemperature')}")
+        update_now.set()
 
 
 def get_labels(settings):
-    """Returns (state, weather), with None for anything switched off or unknown."""
-    state = conditions = None
-    if settings["showState"] or settings["showWeather"]:
+    """Returns (state, weather, temperatures), with None for anything switched off or unknown."""
+    state = conditions = temperatures = None
+    if settings["showState"] or settings["showWeather"] or settings["showTemperature"]:
         here = location.get_location()
         if here is not None:
             if settings["showState"]:
                 state = here[0]
-            if settings["showWeather"]:
-                conditions = weather.get_weather(here[1], here[2])
-    return state, conditions
+            if settings["showWeather"] or settings["showTemperature"]:
+                latest = weather.get_weather(here[1], here[2])
+                if latest is not None:
+                    if settings["showWeather"]:
+                        conditions = latest[0]
+                    if settings["showTemperature"]:
+                        temperatures = latest[1]
+    return state, conditions, temperatures
 
 
 def checkUpdates():
@@ -70,11 +76,11 @@ def checkUpdates():
         if fetched:
             frameView = currentView
         if frameView == currentView:  # Otherwise the new region hasn't downloaded yet
-            state, conditions = get_labels(settings)
-            wanted = (currentView, state, conditions)
+            state, conditions, temperatures = get_labels(settings)
+            wanted = (currentView, state, conditions, temperatures)
             if changed or wanted != drawn:
-                print(f"Drawing region {currentView}, state: {state}, weather: {conditions}")
-                labels.draw("frame.png", "display.png", state, conditions)
+                print(f"Drawing region {currentView}, state: {state}, weather: {conditions}, temperatures: {temperatures}")
+                labels.draw("frame.png", "display.png", state, conditions, temperatures)
                 callableImage.printImage("display.png")
                 drawn = wanted
         update_now.wait(interval)  # Sleeps without using the CPU
@@ -93,7 +99,7 @@ def read_variable_from_file(file_path):
 
 
 def read_settings():
-    settings = {"showState": True, "showWeather": True}
+    settings = {"showState": True, "showWeather": True, "showTemperature": True}
     if os.path.exists(settings_name):
         with open(settings_name) as file:
             settings.update(json.load(file))
